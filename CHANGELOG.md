@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-29
+
+### Added
+- **Keep HDR with frame generation** (on by default). With gamescope's frame generation (Anatase/HHD),
+  HDR dropped a few seconds after the mouse stopped moving: once the cursor hides, gamescope switches
+  from composition to direct scanout. The plugin now sets `GAMESCOPE_COMPOSITE_FORCE` while frame
+  generation and HDR content are both active, and releases it afterwards.
+
 ## [1.1.0] - 2026-11-14
 
 ### Added
@@ -34,5 +42,6 @@ First public release.
   中文, 日本語, Русский. Automatic mode follows Steam's language.
 - Per-game opt-out with the `DISABLE_AUTOHDR=1 %command%` launch option.
 
+[1.2.0]: https://github.com/Pochowan/decky-autohdr/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Pochowan/decky-autohdr/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Pochowan/decky-autohdr/releases/tag/v1.0.0

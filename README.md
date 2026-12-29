@@ -104,6 +104,7 @@ on a secondary account first, or exclude them with `DISABLE_AUTOHDR=1 %command%`
 | Problem | What to check |
 |---|---|
 | Panel stays in SDR | Restart the game after enabling AutoHDR. Then press **Diagnostics**. |
+| With frame generation on, HDR drops when the mouse stops | Keep **Keep HDR with frame generation** on (Options). It forces gamescope to composite while frame generation and HDR are both active. |
 | HDR is on but colors look washed out (Elden Ring, Nightreign…) | The game is applying its own HDR on top of AutoHDR. Turn on **Hide the game's native HDR** for that game (it adds `DXVK_HDR=0` to its launch options) and restart it. |
 | "gamescope offered no HDR10 formats" | HDR is disabled in gamescope, or your display isn't detected as HDR. |
 | Black screen, wrong colors or crash at launch | Add `DISABLE_AUTOHDR=1 %command%` for that game and [open an issue](https://github.com/Pochowan/decky-autohdr/issues/new/choose). |

@@ -39,6 +39,10 @@ LAYER_ARCHES = ("x86_64", "x86")
 ATOM_HDR_ENABLED = "GAMESCOPE_DISPLAY_HDR_ENABLED"
 ATOM_SUPPORTS_HDR = "GAMESCOPE_DISPLAY_SUPPORTS_HDR"
 ATOM_HDR_FEEDBACK = "GAMESCOPE_HDR_OUTPUT_FEEDBACK"
+# Generación de frames de gamescope (la activa HHD) y si el juego en pantalla emite HDR
+ATOM_FRAMEGEN = "GAMESCOPE_FRAME_GENERATION_ENABLED"
+ATOM_APP_HDR = "GAMESCOPE_COLOR_APP_WANTS_HDR_FEEDBACK"
+ATOM_COMPOSITE_FORCE = "GAMESCOPE_COMPOSITE_FORCE"
 # Restos de versiones anteriores del plugin que hay que dejar a 0 / borrar
 ATOM_ITM_ENABLE = "GAMESCOPE_HDR_ITM_ENABLE"
 ATOM_FORCE_HDR10 = "GAMESCOPE_DEBUG_FORCE_HDR10_PQ_OUTPUT"
@@ -62,6 +66,7 @@ DEFAULT_PROFILE = {
 DEFAULT_SETTINGS = {
     "global": dict(DEFAULT_PROFILE),
     "manage_hdr_output": True,
+    "framegen_fix": True,
     "language": "auto",
     "games": {},
 }
@@ -115,6 +120,7 @@ class Plugin:
         self.current_app = None
         self.status = {"panel_hdr": False, "game": False}
         self.hdr_forced = False
+        self.composite_forced = False
         self.apply_ok = False
         self.settings = self._load()
         try:
@@ -132,9 +138,14 @@ class Plugin:
     async def _unload(self):
         if getattr(self, "watchdog", None):
             self.watchdog.cancel()
+        restore = {}
         if self.hdr_forced:
+            restore[ATOM_HDR_ENABLED] = 0
+        if self.composite_forced:
+            restore[ATOM_COMPOSITE_FORCE] = 0
+        if restore:
             try:
-                await asyncio.to_thread(self.x.apply, {ATOM_HDR_ENABLED: 0}, {}, [])
+                await asyncio.to_thread(self.x.apply, restore, {}, [])
             except Exception:  # noqa: BLE001
                 pass
 
@@ -202,6 +213,7 @@ class Plugin:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             s["manage_hdr_output"] = bool(data.get("manage_hdr_output", True))
+            s["framegen_fix"] = bool(data.get("framegen_fix", True))
             lang = data.get("language", "auto")
             s["language"] = lang if lang in LANGUAGES else "auto"
             s["global"] = _sanitize_profile(data.get("global", {}))
@@ -246,6 +258,30 @@ class Plugin:
             cardinals[ATOM_HDR_ENABLED] = 0
             self.hdr_forced = False
         self.x.apply(cardinals, {}, [ATOM_LOOK_PQ, ATOM_LOOK_G22])
+
+    def _sync_framegen_fix(self):
+        """Mantiene el HDR con la generación de frames de gamescope.
+
+        Con el cursor visible gamescope compone cada fotograma; al ocultarse pasa a
+        scanout directo, y con generación de frames ahí se pierde el HDR. Forzar la
+        composición evita ese cambio de ruta. Solo se fuerza mientras coinciden
+        generación de frames y contenido HDR, y solo se libera si la forzó el plugin.
+        """
+        v = self.x.read_cardinals([ATOM_FRAMEGEN, ATOM_APP_HDR, ATOM_COMPOSITE_FORCE])
+        want = self.settings["framegen_fix"] and v[ATOM_FRAMEGEN] == 1 and v[ATOM_APP_HDR] == 1
+        forced_now = v[ATOM_COMPOSITE_FORCE] == 1
+        if want and not forced_now:
+            self.x.apply({ATOM_COMPOSITE_FORCE: 1}, {}, [])
+            self.composite_forced = True
+            decky.logger.info("Generación de frames + HDR: composición forzada")
+        elif not want and self.composite_forced:
+            self.x.apply({ATOM_COMPOSITE_FORCE: 0}, {}, [])
+            self.composite_forced = False
+            decky.logger.info("Composición forzada retirada")
+
+    async def _sync_framegen(self):
+        async with self.lock:
+            await asyncio.to_thread(self._sync_framegen_fix)
 
     async def _reapply(self):
         async with self.lock:
@@ -308,6 +344,7 @@ class Plugin:
                     if v[ATOM_HDR_ENABLED] == 0:
                         decky.logger.info("HDR de gamescope desactivado por otro proceso; reactivando")
                         await self._reapply()
+                await self._sync_framegen()
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
@@ -317,6 +354,7 @@ class Plugin:
         return {
             "global": self.settings["global"],
             "manage_hdr_output": self.settings["manage_hdr_output"],
+            "framegen_fix": self.settings["framegen_fix"],
             "language": self.settings["language"],
             "games": self.settings["games"],
             "current_app": self.current_app,
@@ -340,6 +378,15 @@ class Plugin:
         self.settings["manage_hdr_output"] = bool(value)
         self._save()
         await self._reapply()
+        return self._state()
+
+    async def set_framegen_fix(self, value: bool):
+        self.settings["framegen_fix"] = bool(value)
+        self._save()
+        try:
+            await self._sync_framegen()
+        except Exception as e:  # noqa: BLE001
+            decky.logger.error(f"No se pudo aplicar el ajuste de generación de frames: {e}")
         return self._state()
 
     async def set_language(self, lang: str):
@@ -390,7 +437,9 @@ class Plugin:
 
     async def diagnose(self):
         """Informe completo en el log del plugin + veredicto."""
-        atoms = await asyncio.to_thread(self.x.read_cardinals, [ATOM_SUPPORTS_HDR, ATOM_HDR_ENABLED, ATOM_HDR_FEEDBACK])
+        atoms = await asyncio.to_thread(self.x.read_cardinals, [
+            ATOM_SUPPORTS_HDR, ATOM_HDR_ENABLED, ATOM_HDR_FEEDBACK,
+            ATOM_FRAMEGEN, ATOM_APP_HDR, ATOM_COMPOSITE_FORCE])
         drm = drm_probe.internal_summary(await asyncio.to_thread(drm_probe.probe))
         conn, edid = await asyncio.to_thread(panel_hdr.find_internal_edid)
         edid_info = panel_hdr.parse_edid(edid) if edid else {}

@@ -104,6 +104,7 @@ los juegos online primero con una cuenta secundaria, o exclúyelos con `DISABLE_
 | Problema | Qué revisar |
 |---|---|
 | El panel sigue en SDR | Reinicia el juego después de activar AutoHDR y pulsa **Diagnóstico**. |
+| Con generación de frames, el HDR se apaga al parar el ratón | Deja activado **Mantener HDR con generación de frames** (Opciones). Obliga a gamescope a componer la imagen mientras coinciden generación de frames y HDR. |
 | El HDR se activa pero los colores se ven lavados (Elden Ring, Nightreign…) | El juego aplica su propio HDR encima de AutoHDR. Activa **Ocultar el HDR nativo del juego** para ese juego (añade `DXVK_HDR=0` a sus opciones de lanzamiento) y reinícialo. |
 | "gamescope no ofreció formatos HDR10" | El HDR está desactivado en gamescope o tu pantalla no se detecta como HDR. |
 | Pantalla negra, colores raros o cierre al abrir | Añade `DISABLE_AUTOHDR=1 %command%` a ese juego y [abre una incidencia](https://github.com/Pochowan/decky-autohdr/issues/new/choose). |

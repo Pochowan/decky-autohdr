@@ -44,6 +44,7 @@ type LayerState = "active" | "no_formats" | "error" | "loaded" | "none";
 type State = {
   global: Profile;
   manage_hdr_output: boolean;
+  framegen_fix: boolean;
   language: string;
   games: Record<string, GameEntry>;
   current_app: { appid: string; name: string } | null;
@@ -56,6 +57,7 @@ type Diagnosis = { verdict: Key; connector: string; colorspace: string };
 const getState = callable<[], State>("get_state");
 const setGlobal = callable<[Profile], State>("set_global");
 const setManageHdrOutput = callable<[boolean], State>("set_manage_hdr_output");
+const setFramegenFix = callable<[boolean], State>("set_framegen_fix");
 const setLanguage = callable<[string], State>("set_language");
 const setGame = callable<[string, string, boolean, Profile], State>("set_game");
 const removeGame = callable<[string], State>("remove_game");
@@ -486,6 +488,10 @@ function Content() {
         <PanelSectionRow>
           <ToggleField label={t("allow_hdr")} description={t("allow_hdr_desc")} checked={state.manage_hdr_output}
             onChange={async (v) => setState(await setManageHdrOutput(v))} />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField label={t("framegen_fix")} description={t("framegen_fix_desc")} checked={state.framegen_fix}
+            onChange={async (v) => setState(await setFramegenFix(v))} />
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={async () => setState(await reapply())}>
